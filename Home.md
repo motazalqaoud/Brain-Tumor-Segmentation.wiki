@@ -11,4 +11,4 @@
 
 - [README](https://github.com/motazalqaoud/Brain-Tumor-Segmentation#readme)
 - [data/README.md](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/blob/main/data/README.md) — dataset download instructions
-- [docs/clinical_context.md](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/blob/main/docs/clinical_context.md) — why these engineering choices matter
+- [docs/design_decisions.md](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/blob/main/docs/design_decisions.md) — why standard DL assumptions break on MRI data

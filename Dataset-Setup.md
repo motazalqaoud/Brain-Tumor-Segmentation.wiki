@@ -1,6 +1,6 @@
 # Dataset Setup
 
-The project uses the **Kaggle Brain Tumor 12K MRI Dataset** — 12,000+ T1/T2 weighted MRI slices with consensus segmentation masks, bounding boxes, and JSON metadata.
+The project uses the **Kaggle Brain Tumor 12K MRI Dataset** — 12,643 MRI slices with consensus segmentation masks, bounding boxes, and JSON metadata.
 
 ---
 
@@ -31,7 +31,7 @@ After extraction, `data/raw/` should look like this:
 ```
 data/raw/
 └── Images_/
-    ├── Glioma/
+    ├── Gliomas/
     │   ├── T1/
     │   │   └── [subtype]/
     │   │       ├── image.jpg
@@ -40,14 +40,13 @@ data/raw/
     │   │       └── image_meta.json
     │   ├── T1C+/
     │   └── T2/
-    ├── Meningioma/
-    │   ├── T1/
-    │   ├── T1C+/
-    │   └── T2/
-    └── Pituitary/
-        ├── T1/
-        ├── T1C+/
-        └── T2/
+    ├── Meningothelial Tumors/
+    ├── Nerve Sheath Tumors/
+    ├── Embryonic Tumors/
+    ├── Mixed Neuronal and Neuronal-Glial Tumors/
+    ├── Mesenchymal (Non-Meningothelial Tumors)/
+    ├── Germ Cell Tumors/
+    └── Normal/
 ```
 
 ## Step 5 — Verify the Loader
@@ -59,24 +58,11 @@ python scripts/test_model.py --data-root data/raw/Images_
 Expected output:
 ```
 Dataset size: XXXX
-Image shape: torch.Size([1, 128, 128])
-Mask shape: torch.Size([128, 128])
-Model output shape: torch.Size([4, 4, 128, 128])
+Image shape: torch.Size([1, 64, 64])
+Mask shape: torch.Size([64, 64])
+Model output shape: torch.Size([4, 8, 64, 64])
 Forward pass OK
 ```
-
----
-
-## No Download? Use Synthetic Data
-
-To test the pipeline without the dataset:
-
-```bash
-python scripts/generate_sample_data.py --n 20 --size 128
-python scripts/train.py --epochs 5
-```
-
-This generates NIfTI volumes in `data/samples/` and trains the 2D U-Net on them.
 
 ---
 
@@ -84,10 +70,25 @@ This generates NIfTI volumes in `data/samples/` and trains the 2D U-Net on them.
 
 | Property | Value |
 |---|---|
-| Total images | 12,000+ |
-| Tumor classes | Glioma, Meningioma, Pituitary |
+| Total images | 12,643 |
+| Tumor categories | 7 WHO categories + Normal (see class mapping below) |
 | MRI modalities | T1, T1C+ (contrast), T2 |
 | Mask format | PNG (consensus segmentation) |
 | Metadata | JSON (bounding box, tumor subtype) |
 | Image format | JPG (MRI slices) |
 | License | CC BY-NC-SA 4.0 |
+
+## Class Mapping
+
+| Folder | Class ID | Description |
+|---|---|---|
+| Normal | 0 | Background only — no tumor pixels |
+| Gliomas | 1 | Astrocytoma, Glioblastoma, Oligodendroglioma |
+| Meningothelial Tumors | 2 | Meningioma subtypes |
+| Nerve Sheath Tumors | 3 | Schwannoma, Neurocytoma |
+| Embryonic Tumors | 4 | Medulloblastoma, DNET |
+| Mixed Neuronal and Neuronal-Glial Tumors | 5 | Ependymoma, Ganglioglioma |
+| Mesenchymal (Non-Meningothelial Tumors) | 6 | Hemangiopericytoma |
+| Germ Cell Tumors | 7 | Germinoma |
+
+Pseudo-labels are assigned at the folder level: all tumor pixels in an image from the `Gliomas/` folder receive class ID 1. This is weakly-supervised segmentation — we leverage binary masks and folder-level category labels together.

@@ -1,58 +1,81 @@
 # Evaluation Results
 
-> This page will be updated after the full training run completes on the Kaggle Brain Tumor 12K dataset.
+Trained on the Kaggle Brain Tumor 12K dataset — 3,577 train / 766 val / 767 test images.
 
 ---
 
 ## Metrics
 
-**Primary metric:** Per-class Dice coefficient  
-**Secondary metric:** Mean Dice across tumor classes (excluding background)
+**Primary metric:** Dice coefficient (tumor vs background)  
+**Secondary metric:** Overfitting gap (train − val Dice)
 
-| Class | Dice | Notes |
-|---|---|---|
-| Background | — | Not tracked (trivially high) |
-| Glioma | TBD | |
-| Meningioma | TBD | |
-| Pituitary | TBD | |
-| **Mean (tumor)** | **TBD** | |
-
----
-
-## Run the Evaluation
-
-After training, run inference on the validation split:
-
-```bash
-python scripts/predict.py \
-  --checkpoint checkpoints/best_model_dice_X.pt \
-  --image path/to/image.jpg
-```
-
-For a full validation set sweep, use `test_model.py`:
-
-```bash
-python scripts/test_model.py --data-root data/raw/Images_
-```
+| Metric | Value |
+|---|---|
+| **Val Dice (best)** | **0.7894** |
+| Train Dice (epoch 50) | 0.9000 |
+| Overfitting gap | 0.11 ✓ (threshold < 0.15) |
+| Background Dice | 0.9948 |
+| Tumor Dice (epoch 8) | 0.7196 |
+| Tumor Dice (epoch 50) | 0.7894 |
 
 ---
 
-## Training Configuration Used
+## Training Curves
+
+Val Dice climbed from **0.51 → 0.79** across 50 epochs with no catastrophic overfitting.
+
+![Training Curves](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/training_curves.png)
+
+---
+
+## Validation Sample (Epoch 50)
+
+Ground truth (top right) vs prediction (bottom left). Errors are confined to the tumor boundary.
+
+![Epoch 50 Validation Sample](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/epoch50_validation.png)
+
+---
+
+## Inference Output
+
+![Glioma Inference](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/glioma_prediction.png)
+
+---
+
+## Training Configuration
 
 | Parameter | Value |
 |---|---|
 | Model | 3D Attention U-Net |
-| Depth | 3 |
-| Base filters | 32 |
-| Epochs | TBD |
-| Batch size | TBD |
+| Depth | 2 |
+| Base filters | 16 |
+| Parameters | 559K |
+| Image size | 64×64 |
+| D-frames (pseudo-3D) | 2 |
+| Epochs | 50 |
+| Batch size | 4 |
 | Optimizer | Adam, lr=1e-3 |
 | Scheduler | ReduceLROnPlateau (factor=0.5, patience=5) |
 | Loss | HybridLoss (α=0.5 Dice, β=0.3 Focal, γ=0.2 Boundary) |
 | Dataset split | 70% train / 15% val / 15% test |
+| Hardware | CPU (~7 min/epoch) |
 
 ---
 
 ## Trained Model Download
 
-A trained checkpoint will be attached to the [GitHub Release](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases) once training is complete. Download it and run inference directly without training from scratch.
+The best checkpoint (`best_model_dice_0.7894.pt`, 6.6 MB) is attached to the [GitHub Release v1.0.0](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases/tag/v1.0.0).
+
+Download and run inference directly without training from scratch:
+
+```bash
+# Download checkpoint (or grab from the Releases page)
+wget https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases/download/v1.0.0/best_model_dice_0.7894.pt \
+     -O checkpoints/best_model_dice_0.7894.pt
+
+# Run inference
+python scripts/predict3d.py \
+  --checkpoint checkpoints/best_model_dice_0.7894.pt \
+  --image path/to/brain_mri.jpg \
+  --out prediction.png
+```

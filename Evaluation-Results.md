@@ -28,23 +28,27 @@ All modalities loaded: T1, T1C+, T2.
 
 ## Per-Class Metrics
 
-> Results will be published here after training completes.
-
-| Class | Val Dice | Test Dice |
+| Class | Val Dice (epoch 50) | Test Dice (1,860 images) |
 |---|---|---|
-| **Mean Tumor Dice** | — | — |
-| Glioma | — | — |
-| Meningioma | — | — |
-| Nerve Sheath | — | — |
-| Embryonic | — | — |
-| Mixed Neuronal | — | — |
-| Mesenchymal | — | — |
-| Germ Cell | — | — |
-| Background | — | — |
+| **Mean Tumor Dice** | **0.7350** | **0.7387** |
+| Background | 0.9918 | 0.9917 |
+| Glioma | 0.4671 | 0.4713 |
+| Meningioma | 0.6659 | 0.6927 |
+| Nerve Sheath | 0.7878 | 0.8077 |
+| Embryonic | 0.7703 | 0.7535 |
+| Mixed Neuronal | 0.7247 | 0.7391 |
+| Mesenchymal | 0.8273 | 0.7786 |
+| Germ Cell | 0.9020 | 0.9278 |
+
+Glioma scores lowest of the tumor classes — expected, since gliomas are the most morphologically heterogeneous category (varying grade, shape, infiltration pattern), while Germ Cell and Nerve Sheath tumors tend to be more consistent and well-circumscribed on MRI.
+
+Val and test scores track closely across all classes, indicating the model generalizes rather than memorizing the validation set.
 
 ---
 
 ## Training Curves
+
+Val Mean Tumor Dice climbed from 0.63 → 0.74 across 50 epochs, train/val gap stayed small throughout — no significant overfitting.
 
 ![Training Curves](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/training_curves.png)
 
@@ -54,18 +58,20 @@ All modalities loaded: T1, T1C+, T2.
 
 ![Glioma Inference](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/glioma_prediction.png)
 
+See `results/` in the repo for inference on all 7 tumor categories.
+
 ---
 
 ## Trained Model Download
 
-The best checkpoint is attached to the [GitHub Release v1.0.0](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases/tag/v1.0.0).
+The best checkpoint (`best_model_dice_0.7350.pt`) is attached to the [GitHub Release v2.0.0](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases/tag/v2.0.0).
 
 Download and run inference directly without training from scratch:
 
 ```bash
 # Run inference on a real image
 python scripts/predict3d.py \
-  --checkpoint checkpoints/best_model_dice_X.XXXX.pt \
+  --checkpoint checkpoints/best_model_dice_0.7350.pt \
   --image data/raw/Images_/Gliomas/T1C+/subtype/image.jpg \
   --out prediction.png
 ```

@@ -106,9 +106,9 @@ Test Loss: X.XXXX
 
 | Config | Hardware | Approx. time/epoch | Settings |
 |---|---|---|---|
-| `configs/cpu.json` | CPU | ~15 min | depth=2, image=64, D=2 |
-| `configs/gpu_8gb.json` | RTX 3070 / 4060 Ti | ~2 min | depth=3, image=128, D=4 |
-| `configs/gpu_16gb.json` | RTX 3090 / 4090 / A100 | ~45 sec | depth=4, image=128, D=8 |
+| `configs/cpu.json` | CPU | ~43 min (measured) | depth=2, image=64, D=2 |
+| `configs/gpu_8gb.json` | RTX 3070 / 4060 Ti | ~2 min (estimated) | depth=3, image=128, D=4 |
+| `configs/gpu_16gb.json` | RTX 3090 / 4090 / A100 | ~45 sec (estimated) | depth=4, image=128, D=8 |
 
 ---
 

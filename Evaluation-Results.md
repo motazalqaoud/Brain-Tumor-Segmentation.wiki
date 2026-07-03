@@ -22,7 +22,7 @@ All modalities loaded: T1, T1C+, T2.
 | Loss | HybridLoss (α=0.5 Dice, β=0.3 Focal, γ=0.2 Boundary) |
 | Classes | 8 (background + 7 WHO tumor categories) |
 | Dataset split | 70% train / 15% val / 15% test |
-| Hardware | CPU (~15 min/epoch) |
+| Hardware | CPU (~43 min/epoch, ~36 hours total) |
 
 ---
 

@@ -1,94 +1,54 @@
 # Dataset Setup
 
-The project uses the **Kaggle Brain Tumor 12K MRI Dataset** — 12,643 MRI slices with consensus segmentation masks, bounding boxes, and JSON metadata.
+## Source
 
----
+**Medical Segmentation Decathlon, Task01_BrainTumour** -- 750 4D MRI volumes (484 train / 266 test), sourced from the BraTS 2016/2017 challenge. Publicly downloadable with no registration wall.
 
-## Step 1 — Install the Kaggle CLI
+Four co-registered modalities per subject, stacked as one 4D NIfTI file:
+- FLAIR
+- T1w
+- T1gd (contrast-enhanced T1)
+- T2w
 
-```bash
-pip install kaggle
-```
-
-## Step 2 — Set Up Your Kaggle API Key
-
-1. Go to [kaggle.com](https://www.kaggle.com) → Account → API → **Create New Token**
-2. This downloads `kaggle.json`
-3. Place it at `~/.kaggle/kaggle.json`
-4. Set permissions: `chmod 600 ~/.kaggle/kaggle.json`
-
-## Step 3 — Download the Dataset
+## Download
 
 ```bash
-kaggle datasets download -d fernando2rad/brain-tumor-12k-mri-images-w-masks-meta-and-bbox
-unzip brain-tumor-12k-mri-images-w-masks-meta-and-bbox.zip -d data/raw/
+python data_prep.py --root_dir ./data
 ```
 
-## Step 4 — Verify the Folder Structure
-
-After extraction, `data/raw/` should look like this:
+This uses MONAI's built-in DecathlonDataset downloader and creates:
 
 ```
-data/raw/
-└── Images_/
-    ├── Gliomas/
-    │   ├── T1/
-    │   │   └── [subtype]/
-    │   │       ├── image.jpg
-    │   │       ├── image_mask_consensus.png
-    │   │       ├── image_bbox.png
-    │   │       └── image_meta.json
-    │   ├── T1C+/
-    │   └── T2/
-    ├── Meningothelial Tumors/
-    ├── Nerve Sheath Tumors/
-    ├── Embryonic Tumors/
-    ├── Mixed Neuronal and Neuronal-Glial Tumors/
-    ├── Mesenchymal (Non-Meningothelial Tumors)/
-    ├── Germ Cell Tumors/
-    └── Normal/
+./data/Task01_BrainTumour/
+  imagesTr/   484 4D volumes (H, W, D, 4)
+  labelsTr/   484 matching segmentation masks
 ```
 
-## Step 5 — Verify the Loader
+## Label convention -- important
 
-```bash
-python scripts/test_model.py --data-root data/raw/Images_
-```
+Raw (per-voxel) label values in **this specific release of the dataset** are **0, 1, 2, 3** (Decathlon-remapped), not the original BraTS convention of 0, 1, 2, 4:
 
-Expected output:
-```
-Dataset size: XXXX
-Image shape: torch.Size([1, 64, 64])
-Mask shape: torch.Size([64, 64])
-Model output shape: torch.Size([4, 8, 64, 64])
-Forward pass OK
-```
-
----
-
-## Dataset Details
-
-| Property | Value |
+| Raw label | Meaning |
 |---|---|
-| Total images | 12,643 |
-| Tumor categories | 7 WHO categories + Normal (see class mapping below) |
-| MRI modalities | T1, T1C+ (contrast), T2 |
-| Mask format | PNG (consensus segmentation) |
-| Metadata | JSON (bounding box, tumor subtype) |
-| Image format | JPG (MRI slices) |
-| License | CC BY-NC-SA 4.0 |
+| 0 | Background |
+| 1 | Necrotic / non-enhancing tumor core |
+| 2 | Peritumoral edema |
+| 3 | GD-enhancing tumor (Decathlon remap -- original BraTS uses 4 here) |
 
-## Class Mapping
+`src/dataset.py` remaps label 3 -> 4 immediately after loading (`MapLabelValued`), so the rest of the pipeline -- including MONAI's built-in `ConvertToMultiChannelBasedOnBratsClassesd`, which is hardcoded to expect the original BraTS convention -- works correctly. Skipping this step is exactly what caused an early bug where Enhancing Tumor Dice was stuck at 0.0000 for an entire 150-epoch run (see [[Evaluation Results]] for the full story).
 
-| Folder | Class ID | Description |
+## The three BraTS evaluation regions
+
+After remapping, labels are converted to the standard 3-channel multi-label encoding:
+
+| Region | Combined from (post-remap) labels | Meaning |
 |---|---|---|
-| Normal | 0 | Background only — no tumor pixels |
-| Gliomas | 1 | Astrocytoma, Glioblastoma, Oligodendroglioma |
-| Meningothelial Tumors | 2 | Meningioma subtypes |
-| Nerve Sheath Tumors | 3 | Schwannoma, Neurocytoma |
-| Embryonic Tumors | 4 | Medulloblastoma, DNET |
-| Mixed Neuronal and Neuronal-Glial Tumors | 5 | Ependymoma, Ganglioglioma |
-| Mesenchymal (Non-Meningothelial Tumors) | 6 | Hemangiopericytoma |
-| Germ Cell Tumors | 7 | Germinoma |
+| TC (Tumor Core) | 1 + 4 | necrotic core + enhancing tumor |
+| WT (Whole Tumor) | 1 + 2 + 4 | everything abnormal |
+| ET (Enhancing Tumor) | 4 | actively enhancing tissue only |
 
-Pseudo-labels are assigned at the folder level: all tumor pixels in an image from the `Gliomas/` folder receive class ID 1. This is weakly-supervised segmentation — we leverage binary masks and folder-level category labels together.
+These regions are nested (ET inside TC inside WT), which is why this is a 3-channel multi-label (independent sigmoid) problem, not a 4-class softmax problem -- matching exactly how the official BraTS leaderboard scores submissions.
+
+## Citation
+
+> Simpson, A. L. et al. A large annotated medical image dataset for the development and evaluation of segmentation algorithms. Medical Segmentation Decathlon (2019). http://medicaldecathlon.com/

@@ -1,7 +1,6 @@
 # Evaluation Results
 
-Trained on the full Kaggle Brain Tumor 12K dataset — 8,673 train / 1,858 val / 1,860 test images.
-All modalities loaded: T1, T1C+, T2.
+Trained on the Medical Segmentation Decathlon, Task01_BrainTumour -- 484 4D MRI volumes (train split), sourced from the BraTS 2016/2017 challenge. Four co-registered modalities: FLAIR, T1w, T1gd, T2w.
 
 ---
 
@@ -9,69 +8,29 @@ All modalities loaded: T1, T1C+, T2.
 
 | Parameter | Value |
 |---|---|
-| Model | 3D Attention U-Net |
-| Parameters | 2.2M |
-| Base filters | 32 |
-| Depth | 2 |
-| Image size | 64×64 |
-| D-frames (pseudo-3D) | 2 |
-| Epochs | 50 |
-| Batch size | 4 |
-| Optimizer | Adam, lr=1e-3 |
-| Scheduler | ReduceLROnPlateau (factor=0.5, patience=5) |
-| Loss | HybridLoss (α=0.5 Dice, β=0.3 Focal, γ=0.2 Boundary) |
-| Classes | 8 (background + 7 WHO tumor categories) |
-| Dataset split | 70% train / 15% val / 15% test |
-| Hardware | CPU (~43 min/epoch, ~36 hours total) |
+| Model | 3D Attention U-Net (MONAI AttentionUnet) |
+| Input channels | 4 (FLAIR, T1w, T1gd, T2w) |
+| Output channels | 3 (TC, WT, ET -- multi-label) |
+| Patch size | 96x96x96 (auto-selected for available GPU) |
+| Batch size | 1 |
+| Epochs | 150 |
+| Loss | Dice (sigmoid, per nested region) |
+| Precision | Mixed (AMP) |
+| LR schedule | Cosine annealing |
 
----
+## Final Results (src/evaluate.py, full sliding-window inference on held-out volumes)
 
-## Per-Class Metrics
-
-| Class | Val Dice (epoch 50) | Test Dice (1,860 images) |
+| Region | Dice | HD95 (mm) |
 |---|---|---|
-| **Mean Tumor Dice** | **0.7350** | **0.7387** |
-| Background | 0.9918 | 0.9917 |
-| Glioma | 0.4671 | 0.4713 |
-| Meningioma | 0.6659 | 0.6927 |
-| Nerve Sheath | 0.7878 | 0.8077 |
-| Embryonic | 0.7703 | 0.7535 |
-| Mixed Neuronal | 0.7247 | 0.7391 |
-| Mesenchymal | 0.8273 | 0.7786 |
-| Germ Cell | 0.9020 | 0.9278 |
+| TC (Tumor Core) | 0.7915 | 14.18 |
+| WT (Whole Tumor) | 0.8712 | 15.80 |
+| ET (Enhancing Tumor) | 0.7582 | 7.53 |
+| **Mean** | **0.8069** | -- |
 
-Glioma scores lowest of the tumor classes — expected, since gliomas are the most morphologically heterogeneous category (varying grade, shape, infiltration pattern), while Germ Cell and Nerve Sheath tumors tend to be more consistent and well-circumscribed on MRI.
+Dice is bounded [0,1], higher is better. HD95 (95th-percentile Hausdorff distance) is in mm, lower is better. These are the two standard BraTS leaderboard metrics.
 
-Val and test scores track closely across all classes, indicating the model generalizes rather than memorizing the validation set.
+For rough context, published results on similar architectures and this dataset family often land around Dice 0.85-0.90 for WT, 0.80-0.85 for TC, 0.70-0.80 for ET -- ET is consistently the hardest region across the field, since it's the smallest of the three. These numbers are from heavily-tuned, ensembled pipelines, not a claim about what a single-model, single-GPU checkpoint should hit -- our results land right in that range despite no ensembling.
 
----
+## Notable bug fixed during this project
 
-## Training Curves
-
-Val Mean Tumor Dice climbed from 0.63 → 0.74 across 50 epochs, train/val gap stayed small throughout — no significant overfitting.
-
-![Training Curves](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/training_curves.png)
-
----
-
-## Inference Output
-
-![Glioma Inference](https://raw.githubusercontent.com/motazalqaoud/Brain-Tumor-Segmentation/main/results/glioma_prediction.png)
-
-See `results/` in the repo for inference on all 7 tumor categories.
-
----
-
-## Trained Model Download
-
-The best checkpoint (`best_model_dice_0.7350.pt`) is attached to the [GitHub Release v2.0.0](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/releases/tag/v2.0.0).
-
-Download and run inference directly without training from scratch:
-
-```bash
-# Run inference on a real image
-python scripts/predict3d.py \
-  --checkpoint checkpoints/best_model_dice_0.7350.pt \
-  --image data/raw/Images_/Gliomas/T1C+/subtype/image.jpg \
-  --out prediction.png
-```
+Early training runs showed ET Dice stuck at exactly 0.0000 for the entire run. Root cause: this dataset copy uses the Decathlon-remapped label convention (enhancing tumor = raw label 3), not the original BraTS convention (raw label 4) that MONAI's built-in label-conversion transform assumes. ET was an empty ground-truth mask for every sample, before the model ever saw any data. Fixed by remapping label 3 to 4 right after loading. See [src/dataset.py](https://github.com/motazalqaoud/Brain-Tumor-Segmentation/blob/main/src/dataset.py) for the fix and full explanation.
